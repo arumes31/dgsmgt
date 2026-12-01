@@ -6,6 +6,7 @@ import (
 	"dgsmgt/internal/models"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -114,14 +115,17 @@ func RemoteIP(r *http.Request) string {
 // are grouped by /64, since a single host usually controls a whole /64 and
 // could otherwise rotate addresses to evade per-IP limits.
 func ClientKey(r *http.Request) string {
-	ip := net.ParseIP(RemoteIP(r))
-	if ip == nil {
+	addr, err := netip.ParseAddr(RemoteIP(r))
+	if err != nil {
 		return RemoteIP(r)
 	}
-	if ip.To4() == nil {
-		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	// Drop link-local zones so scoped addresses on one link share a key
+	addr = addr.WithZone("").Unmap()
+	if addr.Is6() {
+		prefix, _ := addr.Prefix(64)
+		return prefix.String()
 	}
-	return ip.String()
+	return addr.String()
 }
 
 // LoggingMiddleware uses zap for structured logging

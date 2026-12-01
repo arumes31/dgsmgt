@@ -196,8 +196,10 @@ func (a *API) recordAuditLog(claims *auth.Claims, action string, server *models.
 
 func (a *API) LoginHandler(w http.ResponseWriter, r *http.Request, secret string) {
 	var creds struct {
-		// Bounded because the username becomes lockout map keys and log fields
-		Username string `json:"username" validate:"required,max=256"`
+		// The username is not length-capped so no existing account (ADMIN_USER is
+		// unvalidated) gets locked out; the lockout map stores only its hash.
+		// bcrypt only uses the first 72 bytes of a password.
+		Username string `json:"username" validate:"required"`
 		Password string `json:"password" validate:"required,max=1024"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
