@@ -196,8 +196,11 @@ func (a *API) recordAuditLog(claims *auth.Claims, action string, server *models.
 
 func (a *API) LoginHandler(w http.ResponseWriter, r *http.Request, secret string) {
 	var creds struct {
+		// The username is not length-capped so no existing account (ADMIN_USER is
+		// unvalidated) gets locked out; the lockout map stores only its hash.
+		// bcrypt only uses the first 72 bytes of a password.
 		Username string `json:"username" validate:"required"`
-		Password string `json:"password" validate:"required"`
+		Password string `json:"password" validate:"required,max=1024"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
 		utils.BadRequest(w, "Invalid request body")
@@ -209,7 +212,7 @@ func (a *API) LoginHandler(w http.ResponseWriter, r *http.Request, secret string
 		return
 	}
 
-	ip := middleware.RemoteIP(r)
+	ip := middleware.ClientKey(r)
 	if a.loginLimiter.Blocked(ip, creds.Username) {
 		a.logger.Warn("Brute force protection triggered", zap.String("ip", ip), zap.String("username", creds.Username))
 		utils.Forbidden(w, "Too many login attempts. Try again in 15 minutes.")
@@ -336,6 +339,8 @@ func (a *API) MetricsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = conn.Close() }()
+	// Clients never send data; cap frames so one cannot make the server buffer an unbounded message
+	conn.SetReadLimit(wsReadLimit)
 
 	// Cancel the Docker stream as soon as the client goes away
 	ctx, cancel := context.WithCancel(r.Context())
@@ -398,6 +403,8 @@ func (a *API) LogsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = conn.Close() }()
+	// Clients never send data; cap frames so one cannot make the server buffer an unbounded message
+	conn.SetReadLimit(wsReadLimit)
 
 	// Cancel the Docker stream as soon as the client goes away
 	ctx, cancel := context.WithCancel(r.Context())
@@ -443,6 +450,9 @@ func (a *API) LogsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// wsReadLimit is the largest message accepted from a stream client.
+const wsReadLimit = 4096
 
 // streamRecheckInterval is how often long-lived streams re-check authorization.
 var streamRecheckInterval = 5 * time.Second

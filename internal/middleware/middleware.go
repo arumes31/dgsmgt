@@ -6,6 +6,7 @@ import (
 	"dgsmgt/internal/models"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,23 @@ func RemoteIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return ip
+}
+
+// ClientKey identifies the client for rate limiting and lockouts. IPv6 clients
+// are grouped by /64, since a single host usually controls a whole /64 and
+// could otherwise rotate addresses to evade per-IP limits.
+func ClientKey(r *http.Request) string {
+	addr, err := netip.ParseAddr(RemoteIP(r))
+	if err != nil {
+		return RemoteIP(r)
+	}
+	// Drop link-local zones so scoped addresses on one link share a key
+	addr = addr.WithZone("").Unmap()
+	if addr.Is6() {
+		prefix, _ := addr.Prefix(64)
+		return prefix.String()
+	}
+	return addr.String()
 }
 
 // LoggingMiddleware uses zap for structured logging
@@ -288,7 +306,7 @@ func RateLimitMiddleware(rps float64, burst int) func(http.Handler) http.Handler
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := RemoteIP(r)
+			ip := ClientKey(r)
 
 			mu.Lock()
 			if _, found := clients[ip]; !found {

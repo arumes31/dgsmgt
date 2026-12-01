@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sync"
 	"time"
 )
@@ -34,6 +36,9 @@ func limiterKeys(ip, username string) []struct {
 	key   string
 	limit int
 } {
+	// Hash the client-supplied username so long values cannot inflate the map
+	sum := sha256.Sum256([]byte(username))
+	username = hex.EncodeToString(sum[:])
 	return []struct {
 		key   string
 		limit int

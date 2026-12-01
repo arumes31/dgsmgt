@@ -93,3 +93,26 @@ func TestPasswordChangeMiddleware(t *testing.T) {
 		}
 	}
 }
+
+func TestClientKeyGroupsIPv6By64(t *testing.T) {
+	key := func(addr string) string {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.RemoteAddr = addr
+		return ClientKey(req)
+	}
+	if a, b := key("[2001:db8:1:2::1]:1"), key("[2001:db8:1:2:ffff::9]:2"); a != b {
+		t.Errorf("addresses in one /64 must share a key: %q != %q", a, b)
+	}
+	if a, b := key("[2001:db8:1:2::1]:1"), key("[2001:db8:1:3::1]:1"); a == b {
+		t.Errorf("different /64s must not share a key: %q", a)
+	}
+	if a, b := key("[fe80::1%eth0]:1"), key("[fe80::2%eth0]:2"); a != b {
+		t.Errorf("scoped addresses in one /64 must share a key: %q != %q", a, b)
+	}
+	if got := key("[::ffff:203.0.113.7]:1"); got != "203.0.113.7" {
+		t.Errorf("IPv4-mapped key = %q, want the IPv4 address", got)
+	}
+	if got := key("203.0.113.7:1234"); got != "203.0.113.7" {
+		t.Errorf("IPv4 key = %q, want the address", got)
+	}
+}
