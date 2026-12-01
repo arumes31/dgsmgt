@@ -110,6 +110,20 @@ func RemoteIP(r *http.Request) string {
 	return ip
 }
 
+// ClientKey identifies the client for rate limiting and lockouts. IPv6 clients
+// are grouped by /64, since a single host usually controls a whole /64 and
+// could otherwise rotate addresses to evade per-IP limits.
+func ClientKey(r *http.Request) string {
+	ip := net.ParseIP(RemoteIP(r))
+	if ip == nil {
+		return RemoteIP(r)
+	}
+	if ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return ip.String()
+}
+
 // LoggingMiddleware uses zap for structured logging
 func LoggingMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -288,7 +302,7 @@ func RateLimitMiddleware(rps float64, burst int) func(http.Handler) http.Handler
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := RemoteIP(r)
+			ip := ClientKey(r)
 
 			mu.Lock()
 			if _, found := clients[ip]; !found {
