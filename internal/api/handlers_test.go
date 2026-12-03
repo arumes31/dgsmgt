@@ -8,7 +8,6 @@ import (
 
 	"dgsmgt/internal/docker"
 
-	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/network"
@@ -19,11 +18,11 @@ import (
 type mockClient struct {
 }
 
-func (m *mockClient) ContainerInspect(ctx context.Context, containerID string) (types.ContainerJSON, error) {
-	return types.ContainerJSON{
-		ContainerJSONBase: &types.ContainerJSONBase{
+func (m *mockClient) ContainerInspect(ctx context.Context, containerID string) (container.InspectResponse, error) {
+	return container.InspectResponse{
+		ContainerJSONBase: &container.ContainerJSONBase{
 			ID:    "1234567890abcdef",
-			State: &types.ContainerState{Status: "running"},
+			State: &container.State{Status: "running"},
 		},
 		Config: &container.Config{Image: "img"},
 	}, nil
@@ -47,8 +46,8 @@ func (m *mockClient) ContainerCreate(ctx context.Context, config *container.Conf
 func (m *mockClient) ContainerRemove(ctx context.Context, containerID string, options container.RemoveOptions) error {
 	return nil
 }
-func (m *mockClient) ContainerList(ctx context.Context, options container.ListOptions) ([]types.Container, error) {
-	return []types.Container{}, nil
+func (m *mockClient) ContainerList(ctx context.Context, options container.ListOptions) ([]container.Summary, error) {
+	return []container.Summary{}, nil
 }
 func (m *mockClient) ImagePull(ctx context.Context, ref string, options image.PullOptions) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader("")), nil

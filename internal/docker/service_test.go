@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/network"
@@ -14,19 +13,19 @@ import (
 )
 
 type mockDockerClient struct {
-	inspectFunc func(ctx context.Context, containerID string) (types.ContainerJSON, error)
+	inspectFunc func(ctx context.Context, containerID string) (container.InspectResponse, error)
 	startFunc   func(ctx context.Context, containerID string, options container.StartOptions) error
 	stopFunc    func(ctx context.Context, containerID string, options container.StopOptions) error
 	restartFunc func(ctx context.Context, containerID string, options container.StopOptions) error
 	logsFunc    func(ctx context.Context, containerID string, options container.LogsOptions) (io.ReadCloser, error)
 	createFunc  func(ctx context.Context, config *container.Config, hostConfig *container.HostConfig, networkingConfig *network.NetworkingConfig, platform *v1.Platform, containerName string) (container.CreateResponse, error)
 	removeFunc  func(ctx context.Context, containerID string, options container.RemoveOptions) error
-	listFunc    func(ctx context.Context, options container.ListOptions) ([]types.Container, error)
+	listFunc    func(ctx context.Context, options container.ListOptions) ([]container.Summary, error)
 	pullFunc    func(ctx context.Context, ref string, options image.PullOptions) (io.ReadCloser, error)
 	statsFunc   func(ctx context.Context, containerID string, stream bool) (container.StatsResponseReader, error)
 }
 
-func (m *mockDockerClient) ContainerInspect(ctx context.Context, containerID string) (types.ContainerJSON, error) {
+func (m *mockDockerClient) ContainerInspect(ctx context.Context, containerID string) (container.InspectResponse, error) {
 	return m.inspectFunc(ctx, containerID)
 }
 func (m *mockDockerClient) ContainerStart(ctx context.Context, containerID string, options container.StartOptions) error {
@@ -53,7 +52,7 @@ func (m *mockDockerClient) ContainerCreate(ctx context.Context, config *containe
 func (m *mockDockerClient) ContainerRemove(ctx context.Context, containerID string, options container.RemoveOptions) error {
 	return m.removeFunc(ctx, containerID, options)
 }
-func (m *mockDockerClient) ContainerList(ctx context.Context, options container.ListOptions) ([]types.Container, error) {
+func (m *mockDockerClient) ContainerList(ctx context.Context, options container.ListOptions) ([]container.Summary, error) {
 	return m.listFunc(ctx, options)
 }
 func (m *mockDockerClient) ImagePull(ctx context.Context, ref string, options image.PullOptions) (io.ReadCloser, error) {
@@ -72,11 +71,11 @@ func TestService(t *testing.T) {
 	svc := NewServiceWithClient(mock)
 
 	t.Run("GetStatus", func(t *testing.T) {
-		mock.inspectFunc = func(ctx context.Context, containerID string) (types.ContainerJSON, error) {
-			return types.ContainerJSON{
-				ContainerJSONBase: &types.ContainerJSONBase{
+		mock.inspectFunc = func(ctx context.Context, containerID string) (container.InspectResponse, error) {
+			return container.InspectResponse{
+				ContainerJSONBase: &container.ContainerJSONBase{
 					ID: "1234567890abcdef",
-					State: &types.ContainerState{
+					State: &container.State{
 						Status: "running",
 					},
 					Name: "/soulmask-server",
@@ -148,8 +147,8 @@ func TestService(t *testing.T) {
 	})
 
 	t.Run("List", func(t *testing.T) {
-		mock.listFunc = func(ctx context.Context, options container.ListOptions) ([]types.Container, error) {
-			return []types.Container{
+		mock.listFunc = func(ctx context.Context, options container.ListOptions) ([]container.Summary, error) {
+			return []container.Summary{
 				{
 					ID:    "1234567890abcdef",
 					Image: "alpine",
