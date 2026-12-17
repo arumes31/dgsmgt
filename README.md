@@ -1,6 +1,15 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="DGSMgt — Manage Docker game servers and stream their logs." width="100%">
+  </picture>
+</div>
+
 # DGSMgt (Docker Game Server Management)
 
-A modern, lightweight game server management panel built with Go and plain HTML/JavaScript.
+**Manage Docker game servers, stream their logs and schedule restarts.**
+
+Use the [GHCR Compose quick start](#quick-start) to run the published panel; use [local development](#development) when changing the source.
 
 ## Features
 
@@ -21,18 +30,53 @@ A modern, lightweight game server management panel built with Go and plain HTML/
 
 ## Tech Stack
 
-- **Backend**: Go 1.26+
+- **Backend**: the Go version from [go.mod](go.mod)
 - **Frontend**: Plain HTML5, CSS3, Vanilla JavaScript (ES6+)
 - **Security**: Gosec, golangci-lint, JWT
 - **Database**: SQLite (via GORM)
 - **Container Engine**: Docker Engine API
 - **Deployment**: GitHub Actions, GHCR, Docker
 
-## Getting Started
+## Quick start
+
+Install Docker Engine and Compose v2 on a trusted Linux host, then use the checked-in [GHCR Compose example](docker-compose.ghcr.example.yml):
+
+```sh
+git clone https://github.com/arumes31/dgsmgt.git && cd dgsmgt
+docker compose -f docker-compose.ghcr.example.yml up -d
+docker compose -f docker-compose.ghcr.example.yml logs --tail=80 dgsmgt
+```
+
+Open `http://127.0.0.1:8080`. If you did not set `ADMIN_PASSWORD`, read the initial password from the host-only logs and change it at first login. The host Docker socket is privileged; keep the loopback bind and use a TLS reverse proxy for remote access.
+
+| Verified image alias | Meaning | Linux platforms verified |
+| --- | --- | --- |
+| `latest`, `main` | Both are moving aliases, not production pins | `amd64` |
+
+For repeatable deployments, record the digest printed by `docker buildx imagetools inspect ghcr.io/arumes31/dgsmgt:latest` and pin that digest in the Compose file. Do not assume a native ARM64 image is available.
+
+<details>
+<summary>Docker run without Compose</summary>
+
+```sh
+docker run -d --name dgsmgt --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v dgsmgt_data:/app/data \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -e DATABASE_URL=/app/data/dgsmgt.db -e ADMIN_USER=admin \
+  ghcr.io/arumes31/dgsmgt:latest
+docker logs --tail=80 dgsmgt
+```
+
+Use a distinct volume name for an isolated experiment. For an existing installation, back up the SQLite volume before upgrading and keep the previous image digest available.
+
+</details>
+
+## Development
 
 ### Prerequisites
 
-- Go 1.26+
+- the Go version from [go.mod](go.mod)
 - Docker Engine (running and accessible via local socket)
 
 ### Development Setup
@@ -53,36 +97,6 @@ A modern, lightweight game server management panel built with Go and plain HTML/
 1. **Build Backend**:
    ```bash
    go build -o dgsmgt ./cmd/server/main.go
-   ```
-
-## Deployment
-
-### Using Docker Compose (GHCR)
-
-You can run the latest pre-built image from the GitHub Container Registry:
-
-1. Create a `docker-compose.yml` file:
-   ```yaml
-   services:
-     dgsmgt:
-       image: ghcr.io/arumes31/dgsmgt:latest
-       container_name: dgsmgt
-       restart: always
-       ports:
-         - "127.0.0.1:8080:8080"
-       volumes:
-         - db_data:/app/data
-         - /var/run/docker.sock:/var/run/docker.sock
-       environment:
-         - DATABASE_URL=/app/data/dgsmgt.db
-         - ADMIN_USER=admin
-         # optional: JWT_SECRET (>= 32 random chars) and ADMIN_PASSWORD, see Configuration
-   volumes:
-     db_data:
-   ```
-2. Run the command:
-   ```bash
-   docker-compose up -d
    ```
 
 ## Configuration
