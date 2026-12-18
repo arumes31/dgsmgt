@@ -613,7 +613,7 @@ func (a *API) ListMyServersHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if c, ok := status[short]; ok {
 			sp.Status = c.Status
-			if c.State == "running" {
+			if c.State == "running" || c.State == "paused" {
 				sp.Uptime = c.Status
 			}
 		}
