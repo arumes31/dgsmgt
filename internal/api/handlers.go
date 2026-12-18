@@ -583,8 +583,10 @@ func (a *API) ListMyServersHandler(w http.ResponseWriter, r *http.Request) {
 
 	// One list call for all containers; the dashboard needs the live status per server
 	status := map[string]docker.ContainerInfo{}
+	unmatched := "missing"
 	if containers, err := a.docker.List(r.Context()); err != nil {
 		a.logger.Warn("listing containers for the dashboard", zap.Error(err))
+		unmatched = "unknown" // Docker unreachable: not the same as a deleted container
 	} else {
 		for _, c := range containers {
 			status[c.ID] = c
@@ -606,7 +608,7 @@ func (a *API) ListMyServersHandler(w http.ResponseWriter, r *http.Request) {
 
 	result := []serverWithPerms{}
 	for _, s := range servers {
-		sp := serverWithPerms{ID: s.ContainerID, Name: s.Name, Image: s.Image, Status: "missing"}
+		sp := serverWithPerms{ID: s.ContainerID, Name: s.Name, Image: s.Image, Status: unmatched}
 		short := s.ContainerID
 		if len(short) > 12 {
 			short = short[:12]
