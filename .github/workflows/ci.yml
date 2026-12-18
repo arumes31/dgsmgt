@@ -52,7 +52,7 @@ jobs:
           golangci-lint run
 
       - name: Run Gosec Security Scan
-        uses: securego/gosec@4d3f35919d6561487c5a1f528f3086c8f35c34b3 # action for the v2.30.0 image (the v2.30.0 tag still runs 2.29.0)
+        uses: securego/gosec@06ff5647b3247d915b4c4cd0eae54428ea49a890 # action for the v2.30.0 image (the v2.30.0 tag still runs 2.29.0)
         env:
           # The action image bundles an older Go with GOTOOLCHAIN=local; let it fetch the go.mod toolchain.
           GOTOOLCHAIN: auto
