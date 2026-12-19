@@ -581,20 +581,43 @@ func (a *API) ListMyServersHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	type serverWithPerms struct {
-		models.Server
-		CanStart    bool `json:"can_start"`
-		CanStop     bool `json:"can_stop"`
-		CanRestart  bool `json:"can_restart"`
-		CanViewLogs bool `json:"can_view_logs"`
+	// One list call for all containers; the dashboard needs the live status per server
+	status := map[string]docker.ContainerInfo{}
+	unmatched := "missing"
+	if containers, err := a.docker.List(r.Context()); err != nil {
+		a.logger.Warn("listing containers for the dashboard", zap.Error(err))
+		unmatched = "unknown" // Docker unreachable: not the same as a deleted container
+	} else {
+		for _, c := range containers {
+			status[c.ID] = c
+		}
 	}
 
-	var result []serverWithPerms
+	// Field names match static/js/dashboard.js; the config (env secrets) is never sent here
+	type serverWithPerms struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Image       string `json:"image"`
+		Status      string `json:"status"`
+		Uptime      string `json:"uptime"`
+		CanStart    bool   `json:"can_start"`
+		CanStop     bool   `json:"can_stop"`
+		CanRestart  bool   `json:"can_restart"`
+		CanViewLogs bool   `json:"can_view_logs"`
+	}
+
+	result := []serverWithPerms{}
 	for _, s := range servers {
-		sp := serverWithPerms{Server: s}
-		if !claims.IsAdmin {
-			// The config holds env vars (often game server secrets); only admins may see it
-			sp.ConfigJSON = ""
+		sp := serverWithPerms{ID: s.ContainerID, Name: s.Name, Image: s.Image, Status: unmatched}
+		short := s.ContainerID
+		if len(short) > 12 {
+			short = short[:12]
+		}
+		if c, ok := status[short]; ok {
+			sp.Status = c.Status
+			if c.State == "running" || c.State == "paused" {
+				sp.Uptime = c.Status
+			}
 		}
 		if claims.IsAdmin {
 			sp.CanStart = true
