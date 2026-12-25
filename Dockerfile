@@ -12,6 +12,7 @@ FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25d
 
 # su-exec lets the entrypoint drop root after fixing volume ownership and Docker socket access
 RUN apk add --no-cache su-exec \
+    'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13' \
     && addgroup -S dgsmgt \
     && adduser -S -D -H -G dgsmgt dgsmgt
 
